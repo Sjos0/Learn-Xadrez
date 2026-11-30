@@ -1,0 +1,8 @@
+{
+  "name": "Learn Xadrez",
+  "description": "Aplicativo em português para aprender e dominar aberturas de xadrez com tabuleiro interativo, flash cards de lances e progressão por ranks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

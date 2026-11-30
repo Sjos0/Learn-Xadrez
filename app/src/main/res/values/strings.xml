@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Learn Xadrez</string>
+    <string name="nav_home">Início</string>
+    <string name="nav_openings">Aberturas</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_next">Próximo</string>
+    <string name="onboarding_start">Começar a estudar</string>
+    <string name="home_continue_title">Continuar de onde parei</string>
+    <string name="home_recommended_title">Próxima abertura recomendada</string>
+    <string name="home_quick_flashcards">Treinar Flash Cards</string>
+    <string name="openings_path_title">Caminho de Aprendizado</string>
+    <string name="profile_title">Seu Perfil</string>
+    <string name="flashcards_title">Flash Cards</string>
+    <string name="btn_study_theory">Estudar Teoria</string>
+    <string name="btn_practice_cards">Praticar Flash Cards</string>
+</resources>
