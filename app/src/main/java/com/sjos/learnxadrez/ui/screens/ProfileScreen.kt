@@ -20,11 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.MilitaryTech
-import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.sjos.learnxadrez.domain.model.OpeningWithProgress
 import com.sjos.learnxadrez.domain.model.UserRank
 import com.sjos.learnxadrez.domain.model.UserStats
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.BlueHeaderBanner
 import com.sjos.learnxadrez.ui.components.BlueProgressBar
 import com.sjos.learnxadrez.ui.components.GradientSectionCard
@@ -138,13 +135,13 @@ fun ProfileScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             ProfileMetricTile(
-              icon = Icons.Rounded.EmojiEvents,
+              icon = AppIcons.EmojiEvents,
               value = "${stats.masteredOpeningsCount}/${stats.totalOpeningsCount}",
               label = "Dominadas",
               modifier = Modifier.weight(1f),
             )
             ProfileMetricTile(
-              icon = Icons.Rounded.TrackChanges,
+              icon = AppIcons.TrackChanges,
               value = "${stats.accuracyPercent}%",
               label = "Acerto",
               modifier = Modifier.weight(1f),
@@ -196,7 +193,7 @@ fun ProfileScreen(
                     ) {
                       Icon(
                         imageVector =
-                          if (reached) Icons.Rounded.AutoAwesome else Icons.Rounded.MilitaryTech,
+                          if (reached) AppIcons.AutoAwesome else AppIcons.MilitaryTech,
                         contentDescription = null,
                         tint = if (reached) Color.White else CobaltBlue,
                         modifier = Modifier.size(16.dp),

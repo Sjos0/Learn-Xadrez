@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sjos.learnxadrez.domain.model.OpeningWithProgress
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.BlueHeaderBanner
 import com.sjos.learnxadrez.ui.components.BlueProgressBar
 import com.sjos.learnxadrez.ui.components.DifficultyBadge
@@ -226,7 +225,7 @@ private fun PathNodeRow(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
-                imageVector = Icons.Rounded.MenuBook,
+                imageVector = AppIcons.MenuBook,
                 contentDescription = null,
                 tint = CobaltBlue,
                 modifier = Modifier.size(16.dp),
@@ -256,7 +255,7 @@ private fun PathNodeRow(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Icon(
-                imageVector = Icons.Rounded.Style,
+                imageVector = AppIcons.Style,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(16.dp),

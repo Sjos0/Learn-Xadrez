@@ -22,9 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.theme.AppGradients
 import com.sjos.learnxadrez.ui.theme.BrightAzure
 import com.sjos.learnxadrez.ui.theme.DeepRoyalNavy
@@ -66,21 +64,21 @@ private val onboardingPages =
       description =
         "Siga uma trilha progressiva do nível Iniciante ao Avançado, entendendo o objetivo real por trás de cada lance.",
       highlightTag = "TEORIA CLARA EM PORTUGUÊS",
-      icon = Icons.Rounded.Route,
+      icon = AppIcons.Route,
     ),
     OnboardingPage(
       title = "Memorize com Flash Cards no Tabuleiro",
       description =
         "Pratique cada posição decisiva arrastando ou tocando nas casas. Acertou, ganha pontos; errou, vê a explicação na hora.",
       highlightTag = "APRENDIZADO ATIVO",
-      icon = Icons.Rounded.Psychology,
+      icon = AppIcons.Psychology,
     ),
     OnboardingPage(
       title = "Conduza Linhas até o Xeque-Mate",
       description =
         "Aprenda armadilhas temáticas, evolua seu Rank e acompanhe seu percentual de domínio em cada abertura.",
       highlightTag = "DO BÁSICO AO XEQUE-MATE",
-      icon = Icons.Rounded.AutoAwesome,
+      icon = AppIcons.AutoAwesome,
     ),
   )
 
