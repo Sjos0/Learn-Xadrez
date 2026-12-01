@@ -23,11 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sjos.learnxadrez.domain.model.OpeningWithProgress
 import com.sjos.learnxadrez.domain.model.UserStats
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.BlueProgressBar
 import com.sjos.learnxadrez.ui.components.DifficultyBadge
 import com.sjos.learnxadrez.ui.components.GradientSectionCard
@@ -109,7 +106,7 @@ fun HomeScreen(
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
               SectionTitle(
                 title = "Próxima abertura recomendada",
-                icon = Icons.Rounded.AutoAwesome,
+                icon = AppIcons.AutoAwesome,
               )
               Spacer(modifier = Modifier.height(10.dp))
               OpeningHighlightCard(
@@ -132,7 +129,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            SectionTitle(title = "Treinar Flash Cards", icon = Icons.Rounded.Style)
+            SectionTitle(title = "Treinar Flash Cards", icon = AppIcons.Style)
             Text(
               text = "Ver trilha",
               style = MaterialTheme.typography.labelLarge,
@@ -210,7 +207,7 @@ private fun HomeHeroHeader(stats: UserStats?) {
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-              imageVector = Icons.Rounded.Bolt,
+              imageVector = AppIcons.Bolt,
               contentDescription = "Pontuação",
               tint = SkyBlue,
               modifier = Modifier.size(20.dp),
@@ -344,7 +341,7 @@ private fun OpeningHighlightCard(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.weight(1f).height(48.dp).testTag("${cardTag}_study_btn"),
           ) {
-            Icon(Icons.Rounded.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Teoria", fontWeight = FontWeight.Bold)
           }
@@ -355,7 +352,7 @@ private fun OpeningHighlightCard(
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.weight(1f).height(48.dp).testTag("${cardTag}_cards_btn"),
           ) {
-            Icon(Icons.Rounded.Style, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AppIcons.Style, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Cards", fontWeight = FontWeight.Bold)
           }

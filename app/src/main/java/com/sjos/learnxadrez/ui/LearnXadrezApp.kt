@@ -10,12 +10,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +42,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.sjos.learnxadrez.data.local.ChessStudyRepository
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.screens.FlashCardScreen
 import com.sjos.learnxadrez.ui.screens.HomeScreen
 import com.sjos.learnxadrez.ui.screens.OnboardingScreen
@@ -87,19 +84,19 @@ private val topLevelDestinations =
       route = AppRoutes.HOME,
       label = "Início",
       selectedIcon = Icons.Rounded.Home,
-      unselectedIcon = Icons.Outlined.Home,
+      unselectedIcon = AppIcons.HomeOutlined,
     ),
     TopLevelDestination(
       route = AppRoutes.PATH,
       label = "Aberturas",
-      selectedIcon = Icons.Rounded.Route,
-      unselectedIcon = Icons.Outlined.Route,
+      selectedIcon = AppIcons.Route,
+      unselectedIcon = AppIcons.Route,
     ),
     TopLevelDestination(
       route = AppRoutes.PROFILE,
       label = "Perfil",
       selectedIcon = Icons.Rounded.Person,
-      unselectedIcon = Icons.Outlined.Person,
+      unselectedIcon = AppIcons.PersonOutlined,
     ),
   )
 

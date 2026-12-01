@@ -17,10 +17,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.MilitaryTech
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -136,9 +132,9 @@ fun BlueProgressBar(
 fun RankChip(rank: UserRank, modifier: Modifier = Modifier) {
   val icon =
     when (rank) {
-      UserRank.INICIANTE -> Icons.Rounded.Shield
-      UserRank.INTERMEDIARIO -> Icons.Rounded.MilitaryTech
-      UserRank.AVANCADO -> Icons.Rounded.AutoAwesome
+      UserRank.INICIANTE -> AppIcons.Shield
+      UserRank.INTERMEDIARIO -> AppIcons.MilitaryTech
+      UserRank.AVANCADO -> AppIcons.AutoAwesome
     }
   Surface(
     color = Color.White.copy(alpha = 0.16f),

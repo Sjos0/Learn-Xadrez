@@ -28,12 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -53,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sjos.learnxadrez.domain.model.Square
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.BlueProgressBar
 import com.sjos.learnxadrez.ui.components.GradientSectionCard
 import com.sjos.learnxadrez.ui.components.InteractiveChessBoard
@@ -143,7 +140,7 @@ fun FlashCardScreen(
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
               Icon(
-                imageVector = Icons.Rounded.Bolt,
+                imageVector = AppIcons.Bolt,
                 contentDescription = "Pontos da sessão",
                 tint = SkyBlue,
                 modifier = Modifier.size(16.dp),
@@ -246,7 +243,7 @@ fun FlashCardScreen(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.TouchApp,
+                  imageVector = AppIcons.TouchApp,
                   contentDescription = null,
                   tint = OceanBlue,
                   modifier = Modifier.size(16.dp),
@@ -290,7 +287,7 @@ fun FlashCardScreen(
                         Icon(
                           imageVector =
                             if (result.isCorrect) Icons.Rounded.CheckCircle
-                            else Icons.Rounded.Cancel,
+                            else AppIcons.Cancel,
                           contentDescription = null,
                           tint = accent,
                           modifier = Modifier.size(24.dp),
@@ -389,7 +386,7 @@ private fun FlashCardSessionSummary(
           contentAlignment = Alignment.Center,
         ) {
           Icon(
-            imageVector = Icons.Rounded.EmojiEvents,
+            imageVector = AppIcons.EmojiEvents,
             contentDescription = "Sessão concluída",
             tint = SkyBlue,
             modifier = Modifier.size(40.dp),

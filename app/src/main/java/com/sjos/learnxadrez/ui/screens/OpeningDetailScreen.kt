@@ -25,15 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.FirstPage
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.LastPage
-import androidx.compose.material.icons.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sjos.learnxadrez.domain.model.TheoryMoveStep
+import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.DifficultyBadge
 import com.sjos.learnxadrez.ui.components.InteractiveChessBoard
 import com.sjos.learnxadrez.ui.components.PlayerColorBadge
@@ -253,14 +246,14 @@ fun OpeningDetailScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             StepControlButton(
-              icon = Icons.Rounded.FirstPage,
+              icon = AppIcons.FirstPage,
               description = "Voltar ao início",
               enabled = uiState.currentStepIndex > 0,
               onClick = { onStepTo(0) },
               tag = "step_first_btn",
             )
             StepControlButton(
-              icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+              icon = AppIcons.KeyboardArrowLeft,
               description = "Lance anterior",
               enabled = uiState.currentStepIndex > 0,
               onClick = onStepBackward,
@@ -273,14 +266,14 @@ fun OpeningDetailScreen(
               fontWeight = FontWeight.Bold,
             )
             StepControlButton(
-              icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+              icon = AppIcons.KeyboardArrowRight,
               description = "Próximo lance",
               enabled = uiState.currentStepIndex < uiState.totalSteps,
               onClick = onStepForward,
               tag = "step_next_btn",
             )
             StepControlButton(
-              icon = Icons.Rounded.LastPage,
+              icon = AppIcons.LastPage,
               description = "Último lance",
               enabled = uiState.currentStepIndex < uiState.totalSteps,
               onClick = { onStepTo(uiState.totalSteps) },
@@ -320,17 +313,17 @@ fun OpeningDetailScreen(
           // Theoretical Overview Sections
           TheoryInfoCard(
             title = "Resumo Teórico",
-            icon = Icons.Rounded.MenuBook,
+            icon = AppIcons.MenuBook,
             body = opening.theoreticalSummary,
           )
           TheoryInfoCard(
             title = "Objetivo da Abertura",
-            icon = Icons.Rounded.Flag,
+            icon = AppIcons.Flag,
             body = opening.mainGoal,
           )
           TheoryInfoCard(
             title = "Como Levar até o Xeque-Mate",
-            icon = Icons.Rounded.AutoAwesome,
+            icon = AppIcons.AutoAwesome,
             body = opening.checkmatePathSummary,
           )
 
@@ -388,7 +381,7 @@ fun OpeningDetailScreen(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth().height(54.dp).testTag("detail_start_flashcards_btn"),
           ) {
-            Icon(Icons.Rounded.Style, contentDescription = null)
+            Icon(AppIcons.Style, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = "Praticar Flash Cards (${opening.flashCards.size})",
