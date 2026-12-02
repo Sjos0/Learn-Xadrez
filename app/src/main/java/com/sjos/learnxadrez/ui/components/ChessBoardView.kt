@@ -29,10 +29,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -61,6 +63,78 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
+private val RANK_LABELS = Array(8) { ('1' + it).toString() }
+private val FILE_LABELS = Array(8) { ('a' + it).toString() }
+private val CAPTURE_DOT_COLOR = BoardFrameBlue.copy(alpha = 0.35f)
+private val MOVE_DOT_COLOR = BoardFrameBlue.copy(alpha = 0.28f)
+private val FEEDBACK_CORRECT_COLOR = EmeraldSuccess.copy(alpha = 0.45f)
+private val FEEDBACK_WRONG_COLOR = CoralError.copy(alpha = 0.45f)
+private val DRAG_HALO_COLOR = SkyBlue.copy(alpha = 0.25f)
+private val ARROW_HINT_COLOR = AmberGold.copy(alpha = 0.88f)
+private val ARROW_CORRECT_COLOR = EmeraldSuccess.copy(alpha = 0.90f)
+private val ARROW_CORRECTION_COLOR = CoralError.copy(alpha = 0.90f)
+
+private class BoardCoordinateLayoutCache(private val textMeasurer: TextMeasurer) {
+  private var cachedSquareSize: Float = -1f
+  private var cachedDensity: Float = -1f
+  private var cachedFlipped: Boolean = false
+  private val rankLayouts = arrayOfNulls<TextLayoutResult>(8)
+  private val fileLayouts = arrayOfNulls<TextLayoutResult>(8)
+
+  fun ensureMeasured(squareSize: Float, density: Float, isFlipped: Boolean) {
+    if (
+      cachedSquareSize == squareSize &&
+        cachedDensity == density &&
+        cachedFlipped == isFlipped &&
+        rankLayouts[0] != null
+    ) {
+      return
+    }
+    cachedSquareSize = squareSize
+    cachedDensity = density
+    cachedFlipped = isFlipped
+
+    val fontSizeSp = (squareSize * 0.20f / density).coerceIn(8f, 12f).sp
+    val lightOnDarkStyle =
+      TextStyle(
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = fontSizeSp,
+        color = BoardLightSquare.copy(alpha = 0.85f),
+      )
+    val darkOnLightStyle =
+      TextStyle(
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = fontSizeSp,
+        color = BoardDarkSquare.copy(alpha = 0.85f),
+      )
+
+    val leftFile = if (isFlipped) 7 else 0
+    for (rank in 0..7) {
+      val isLight = (leftFile + rank) % 2 != 0
+      rankLayouts[rank] =
+        textMeasurer.measure(
+          text = RANK_LABELS[rank],
+          style = if (isLight) darkOnLightStyle else lightOnDarkStyle,
+        )
+    }
+
+    val bottomRank = if (isFlipped) 7 else 0
+    for (file in 0..7) {
+      val isLight = (file + bottomRank) % 2 != 0
+      fileLayouts[file] =
+        textMeasurer.measure(
+          text = FILE_LABELS[file],
+          style = if (isLight) darkOnLightStyle else lightOnDarkStyle,
+        )
+    }
+  }
+
+  fun rankLayout(rank: Int): TextLayoutResult? = rankLayouts[rank]
+  fun fileLayout(file: Int): TextLayoutResult? = fileLayouts[file]
+}
+
 @Composable
 fun InteractiveChessBoard(
   boardState: ChessBoardState,
@@ -75,7 +149,7 @@ fun InteractiveChessBoard(
 ) {
   var selectedSquare by remember(boardState) { mutableStateOf<Square?>(null) }
   var draggedSquare by remember(boardState) { mutableStateOf<Square?>(null) }
-  var dragPointerOffset by remember { mutableStateOf<Offset?>(null) }
+  var dragPointerOffset by remember(boardState) { mutableStateOf<Offset?>(null) }
 
   val latestBoardState by rememberUpdatedState(boardState)
   val latestFlipped by rememberUpdatedState(isFlipped)
@@ -92,7 +166,10 @@ fun InteractiveChessBoard(
       }
     }
 
-  val textMeasurer = rememberTextMeasurer()
+  val textMeasurer = rememberTextMeasurer(cacheSize = 16)
+  val coordCache = remember(textMeasurer) { BoardCoordinateLayoutCache(textMeasurer) }
+  val pieceCache = remember { ChessPieceDrawCache() }
+  val arrowHeadPath = remember { Path() }
 
   BoxWithConstraints(
     modifier = modifier.widthIn(max = 520.dp),
@@ -115,7 +192,8 @@ fun InteractiveChessBoard(
               if (!latestInteractive) return@awaitEachGesture
 
               val squareSizePx = size.width / 8f
-              val startSquare = offsetToSquare(down.position, squareSizePx, latestFlipped) ?: return@awaitEachGesture
+              val startSquare =
+                offsetToSquare(down.position, squareSizePx, latestFlipped) ?: return@awaitEachGesture
               val downPiece = latestBoardState.pieces[startSquare]
               val canPickPiece =
                 downPiece != null && downPiece.color == latestBoardState.sideToMove
@@ -177,13 +255,17 @@ fun InteractiveChessBoard(
             }
           }
     ) {
+      // Layer 1: Static board squares, labels, legal dots, stationary pieces, and arrows.
+      // Never reads dragPointerOffset; Layer 2 has its own graphicsLayer so dragging does not redraw Layer 1.
       Canvas(modifier = Modifier.fillMaxSize()) {
         val squareSize = size.width / 8f
+        val squareSizeObj = Size(squareSize, squareSize)
+        coordCache.ensureMeasured(squareSize, density, isFlipped)
 
-        // 1. Draw 64 squares + highlights + coordinates
+        // 1. Draw 64 squares + highlights + cached coordinate labels
         for (file in 0..7) {
           for (rank in 0..7) {
-            val sq = Square(file, rank)
+            val sq = Square.of(file, rank)
             val isLight = (file + rank) % 2 != 0
             val topLeft = squareToTopLeft(sq, squareSize, isFlipped)
 
@@ -199,142 +281,124 @@ fun InteractiveChessBoard(
             drawRect(
               color = baseColor,
               topLeft = topLeft,
-              size = Size(squareSize, squareSize),
+              size = squareSizeObj,
             )
 
             if (sq == selectedSquare) {
               drawRect(
                 color = BoardSelectedSquare,
                 topLeft = topLeft,
-                size = Size(squareSize, squareSize),
+                size = squareSizeObj,
               )
             }
 
             if (sq == feedbackSquare && isFeedbackCorrect != null) {
-              val feedbackTint =
-                if (isFeedbackCorrect) EmeraldSuccess.copy(alpha = 0.45f)
-                else CoralError.copy(alpha = 0.45f)
               drawRect(
-                color = feedbackTint,
+                color = if (isFeedbackCorrect) FEEDBACK_CORRECT_COLOR else FEEDBACK_WRONG_COLOR,
                 topLeft = topLeft,
-                size = Size(squareSize, squareSize),
+                size = squareSizeObj,
               )
             }
 
-            // Rank numbers on left visual column, File letters on bottom visual row
             val visualCol = if (isFlipped) 7 - file else file
             val visualRow = if (isFlipped) rank else 7 - rank
-            val coordColor = if (isLight) BoardDarkSquare else BoardLightSquare
 
             if (visualCol == 0) {
-              drawCoordinateLabel(
-                textMeasurer = textMeasurer,
-                label = ('1' + rank).toString(),
-                topLeft = topLeft + Offset(squareSize * 0.07f, squareSize * 0.05f),
-                color = coordColor,
-                squareSize = squareSize,
-              )
+              coordCache.rankLayout(rank)?.let { layout ->
+                drawText(
+                  textLayoutResult = layout,
+                  topLeft = Offset(topLeft.x + squareSize * 0.07f, topLeft.y + squareSize * 0.05f),
+                )
+              }
             }
             if (visualRow == 7) {
-              drawCoordinateLabel(
-                textMeasurer = textMeasurer,
-                label = ('a' + file).toString(),
-                topLeft = topLeft + Offset(squareSize * 0.78f, squareSize * 0.72f),
-                color = coordColor,
-                squareSize = squareSize,
-              )
+              coordCache.fileLayout(file)?.let { layout ->
+                drawText(
+                  textLayoutResult = layout,
+                  topLeft = Offset(topLeft.x + squareSize * 0.78f, topLeft.y + squareSize * 0.72f),
+                )
+              }
             }
           }
         }
 
         // 2. Legal move indicators for selected or dragged piece
-        legalDots.forEach { target ->
-          val center = squareToCenter(target, squareSize, isFlipped)
-          val hasTargetPiece = boardState.pieces.containsKey(target)
-          if (hasTargetPiece) {
-            drawCircle(
-              color = BoardFrameBlue.copy(alpha = 0.35f),
-              radius = squareSize * 0.44f,
-              center = center,
-              style = Stroke(width = squareSize * 0.08f),
-            )
-          } else {
-            drawCircle(
-              color = BoardFrameBlue.copy(alpha = 0.28f),
-              radius = squareSize * 0.16f,
-              center = center,
-            )
+        if (legalDots.isNotEmpty()) {
+          val captureStroke = Stroke(width = squareSize * 0.08f)
+          val captureRadius = squareSize * 0.44f
+          val moveRadius = squareSize * 0.16f
+          legalDots.forEach { target ->
+            val center = squareToCenter(target, squareSize, isFlipped)
+            if (boardState.pieces.containsKey(target)) {
+              drawCircle(
+                color = CAPTURE_DOT_COLOR,
+                radius = captureRadius,
+                center = center,
+                style = captureStroke,
+              )
+            } else {
+              drawCircle(
+                color = MOVE_DOT_COLOR,
+                radius = moveRadius,
+                center = center,
+              )
+            }
           }
         }
 
-        // 3. Draw static pieces (excluding currently dragged piece)
+        // 3. Draw static pieces (ghost at origin while dragging)
+        val activeDrag = draggedSquare
         boardState.pieces.forEach { (square, piece) ->
-          if (square != draggedSquare) {
-            val topLeft = squareToTopLeft(square, squareSize, isFlipped)
-            drawChessPiece(piece = piece, topLeft = topLeft, squareSize = squareSize)
-          } else {
-            // Subtle ghost at origin while dragging
-            val topLeft = squareToTopLeft(square, squareSize, isFlipped)
-            drawChessPiece(piece = piece, topLeft = topLeft, squareSize = squareSize, alpha = 0.32f)
-          }
-        }
-
-        // 4. Draw instructional / feedback arrows
-        arrows.forEach { arrow ->
-          drawBoardArrow(
-            arrow = arrow,
+          val topLeft = squareToTopLeft(square, squareSize, isFlipped)
+          drawChessPiece(
+            piece = piece,
+            topLeft = topLeft,
             squareSize = squareSize,
-            isFlipped = isFlipped,
+            alpha = if (square == activeDrag) 0.32f else 1f,
+            cache = pieceCache,
           )
         }
 
-        // 5. Draw floating dragged piece on top
-        val activeDragSq = draggedSquare
-        val pointerPos = dragPointerOffset
-        if (activeDragSq != null && pointerPos != null) {
-          val piece = boardState.pieces[activeDragSq]
-          if (piece != null) {
-            val liftedSize = squareSize * 1.18f
-            val topLeft = Offset(pointerPos.x - liftedSize / 2f, pointerPos.y - liftedSize / 2f)
-            drawCircle(
-              color = SkyBlue.copy(alpha = 0.25f),
-              radius = liftedSize * 0.52f,
-              center = pointerPos,
-            )
-            drawChessPiece(piece = piece, topLeft = topLeft, squareSize = liftedSize)
-          }
+        // 4. Draw instructional / feedback arrows
+        for (i in arrows.indices) {
+          drawBoardArrow(
+            arrow = arrows[i],
+            squareSize = squareSize,
+            isFlipped = isFlipped,
+            headPath = arrowHeadPath,
+          )
         }
+      }
+
+      // Layer 2: Lightweight drag overlay in its own graphicsLayer.
+      Canvas(modifier = Modifier.fillMaxSize().graphicsLayer()) {
+        val activeDragSq = draggedSquare ?: return@Canvas
+        val pointerPos = dragPointerOffset ?: return@Canvas
+        val piece = boardState.pieces[activeDragSq] ?: return@Canvas
+        val squareSize = size.width / 8f
+        val liftedSize = squareSize * 1.18f
+        val topLeft = Offset(pointerPos.x - liftedSize / 2f, pointerPos.y - liftedSize / 2f)
+        drawCircle(
+          color = DRAG_HALO_COLOR,
+          radius = liftedSize * 0.52f,
+          center = pointerPos,
+        )
+        drawChessPiece(
+          piece = piece,
+          topLeft = topLeft,
+          squareSize = liftedSize,
+          cache = pieceCache,
+        )
       }
     }
   }
-}
-
-private fun DrawScope.drawCoordinateLabel(
-  textMeasurer: TextMeasurer,
-  label: String,
-  topLeft: Offset,
-  color: Color,
-  squareSize: Float,
-) {
-  val fontSizeSp = (squareSize * 0.20f / density).coerceIn(8f, 12f).sp
-  val layoutResult =
-    textMeasurer.measure(
-      text = label,
-      style =
-        TextStyle(
-          fontFamily = JetBrainsMonoFamily,
-          fontWeight = FontWeight.Bold,
-          fontSize = fontSizeSp,
-          color = color.copy(alpha = 0.85f),
-        ),
-    )
-  drawText(textLayoutResult = layoutResult, topLeft = topLeft)
 }
 
 private fun DrawScope.drawBoardArrow(
   arrow: BoardArrow,
   squareSize: Float,
   isFlipped: Boolean,
+  headPath: Path,
 ) {
   val start = squareToCenter(arrow.from, squareSize, isFlipped)
   val end = squareToCenter(arrow.to, squareSize, isFlipped)
@@ -353,9 +417,9 @@ private fun DrawScope.drawBoardArrow(
 
   val arrowColor =
     when (arrow.style) {
-      ArrowStyle.HINT -> AmberGold.copy(alpha = 0.88f)
-      ArrowStyle.CORRECT -> EmeraldSuccess.copy(alpha = 0.90f)
-      ArrowStyle.CORRECTION -> CoralError.copy(alpha = 0.90f)
+      ArrowStyle.HINT -> ARROW_HINT_COLOR
+      ArrowStyle.CORRECT -> ARROW_CORRECT_COLOR
+      ArrowStyle.CORRECTION -> ARROW_CORRECTION_COLOR
     }
 
   drawLine(
@@ -367,24 +431,16 @@ private fun DrawScope.drawBoardArrow(
   )
 
   val wingAngle = 0.52f
-  val leftWing =
-    Offset(
-      end.x - headLength * cos(angle - wingAngle),
-      end.y - headLength * sin(angle - wingAngle),
-    )
-  val rightWing =
-    Offset(
-      end.x - headLength * cos(angle + wingAngle),
-      end.y - headLength * sin(angle + wingAngle),
-    )
+  val leftX = end.x - headLength * cos(angle - wingAngle)
+  val leftY = end.y - headLength * sin(angle - wingAngle)
+  val rightX = end.x - headLength * cos(angle + wingAngle)
+  val rightY = end.y - headLength * sin(angle + wingAngle)
 
-  val headPath =
-    Path().apply {
-      moveTo(end.x, end.y)
-      lineTo(leftWing.x, leftWing.y)
-      lineTo(rightWing.x, rightWing.y)
-      close()
-    }
+  headPath.reset()
+  headPath.moveTo(end.x, end.y)
+  headPath.lineTo(leftX, leftY)
+  headPath.lineTo(rightX, rightY)
+  headPath.close()
   drawPath(path = headPath, color = arrowColor)
 }
 
@@ -395,8 +451,10 @@ private fun squareToTopLeft(square: Square, squareSize: Float, isFlipped: Boolea
 }
 
 private fun squareToCenter(square: Square, squareSize: Float, isFlipped: Boolean): Offset {
-  val topLeft = squareToTopLeft(square, squareSize, isFlipped)
-  return Offset(topLeft.x + squareSize / 2f, topLeft.y + squareSize / 2f)
+  val col = if (isFlipped) 7 - square.file else square.file
+  val row = if (isFlipped) square.rank else 7 - square.rank
+  val half = squareSize / 2f
+  return Offset(col * squareSize + half, row * squareSize + half)
 }
 
 private fun offsetToSquare(offset: Offset, squareSize: Float, isFlipped: Boolean): Square? {
@@ -406,5 +464,5 @@ private fun offsetToSquare(offset: Offset, squareSize: Float, isFlipped: Boolean
   if (col !in 0..7 || row !in 0..7) return null
   val file = if (isFlipped) 7 - col else col
   val rank = if (isFlipped) row else 7 - row
-  return Square(file, rank)
+  return Square.of(file, rank)
 }

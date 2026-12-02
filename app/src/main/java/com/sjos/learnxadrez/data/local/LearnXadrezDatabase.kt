@@ -19,6 +19,7 @@ abstract class LearnXadrezDatabase : RoomDatabase() {
 
   companion object {
     @Volatile private var INSTANCE: LearnXadrezDatabase? = null
+    @Volatile private var REPOSITORY: ChessStudyRepository? = null
 
     fun getInstance(context: Context): LearnXadrezDatabase {
       return INSTANCE
@@ -31,6 +32,14 @@ abstract class LearnXadrezDatabase : RoomDatabase() {
               )
               .build()
               .also { INSTANCE = it }
+        }
+    }
+
+    fun getRepository(context: Context): ChessStudyRepository {
+      return REPOSITORY
+        ?: synchronized(this) {
+          REPOSITORY
+            ?: ChessStudyRepository(getInstance(context).dao()).also { REPOSITORY = it }
         }
     }
   }
