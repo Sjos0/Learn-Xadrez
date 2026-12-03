@@ -14,4 +14,10 @@
     <string name="flashcards_title">Flash Cards</string>
     <string name="btn_study_theory">Estudar Teoria</string>
     <string name="btn_practice_cards">Praticar Flash Cards</string>
+    <string name="btn_analyze_position">Analisar</string>
+    <string name="btn_view_evaluation">Ver avaliação</string>
+    <string name="analysis_loading">Analisando posição offline…</string>
+    <string name="analysis_cancel">Cancelar</string>
+    <string name="analysis_best_move">Melhor lance: %1$s</string>
+    <string name="analysis_depth_footer">Stockfish offline • Profundidade %1$d</string>
 </resources>

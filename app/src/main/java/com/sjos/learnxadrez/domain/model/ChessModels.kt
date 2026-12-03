@@ -60,6 +60,7 @@ enum class ArrowStyle {
   HINT,
   CORRECT,
   CORRECTION,
+  ANALYSIS,
 }
 
 data class ChessBoardState(

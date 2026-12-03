@@ -312,6 +312,8 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
                 }
               },
               onDismissToast = detailViewModel::dismissToast,
+              onAnalyzePosition = detailViewModel::analyzeCurrentPosition,
+              onCancelAnalysis = detailViewModel::cancelAnalysis,
             )
           }
 
@@ -333,6 +335,8 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
               onMoveAttempt = flashCardViewModel::onMoveAttempt,
               onNextCard = flashCardViewModel::nextCard,
               onRestart = flashCardViewModel::restartSession,
+              onAnalyzeWrongCard = flashCardViewModel::analyzeWrongCardPosition,
+              onCancelAnalysis = flashCardViewModel::cancelAnalysis,
             )
           }
         }

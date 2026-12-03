@@ -73,6 +73,7 @@ private val DRAG_HALO_COLOR = SkyBlue.copy(alpha = 0.25f)
 private val ARROW_HINT_COLOR = AmberGold.copy(alpha = 0.88f)
 private val ARROW_CORRECT_COLOR = EmeraldSuccess.copy(alpha = 0.90f)
 private val ARROW_CORRECTION_COLOR = CoralError.copy(alpha = 0.90f)
+private val ARROW_ANALYSIS_COLOR = SkyBlue.copy(alpha = 0.90f)
 
 private class BoardCoordinateLayoutCache(private val textMeasurer: TextMeasurer) {
   private var cachedSquareSize: Float = -1f
@@ -420,6 +421,7 @@ private fun DrawScope.drawBoardArrow(
       ArrowStyle.HINT -> ARROW_HINT_COLOR
       ArrowStyle.CORRECT -> ARROW_CORRECT_COLOR
       ArrowStyle.CORRECTION -> ARROW_CORRECTION_COLOR
+      ArrowStyle.ANALYSIS -> ARROW_ANALYSIS_COLOR
     }
 
   drawLine(

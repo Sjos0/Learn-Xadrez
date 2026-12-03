@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.sjos.learnxadrez.data.engine.StockfishPositionAnalyzer
+import com.sjos.learnxadrez.domain.engine.ChessPositionAnalyzer
 
 @Database(
   entities = [
@@ -20,6 +22,7 @@ abstract class LearnXadrezDatabase : RoomDatabase() {
   companion object {
     @Volatile private var INSTANCE: LearnXadrezDatabase? = null
     @Volatile private var REPOSITORY: ChessStudyRepository? = null
+    @Volatile private var ANALYZER: ChessPositionAnalyzer? = null
 
     fun getInstance(context: Context): LearnXadrezDatabase {
       return INSTANCE
@@ -40,6 +43,13 @@ abstract class LearnXadrezDatabase : RoomDatabase() {
         ?: synchronized(this) {
           REPOSITORY
             ?: ChessStudyRepository(getInstance(context).dao()).also { REPOSITORY = it }
+        }
+    }
+
+    fun getPositionAnalyzer(): ChessPositionAnalyzer {
+      return ANALYZER
+        ?: synchronized(this) {
+          ANALYZER ?: StockfishPositionAnalyzer().also { ANALYZER = it }
         }
     }
   }

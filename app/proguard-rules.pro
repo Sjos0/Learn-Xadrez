@@ -9,3 +9,11 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Preserve JNI class and native method names for libstockfish.so
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+-keep class com.sjos.learnxadrez.data.engine.StockfishNativeBridge {
+    *;
+}
