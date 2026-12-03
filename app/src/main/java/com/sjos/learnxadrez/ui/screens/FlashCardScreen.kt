@@ -40,19 +40,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.sjos.learnxadrez.R
 import com.sjos.learnxadrez.domain.model.Square
 import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.BlueProgressBar
 import com.sjos.learnxadrez.ui.components.GradientSectionCard
 import com.sjos.learnxadrez.ui.components.InteractiveChessBoard
+import com.sjos.learnxadrez.ui.components.PositionAnalysisCard
 import com.sjos.learnxadrez.ui.theme.AppGradients
 import com.sjos.learnxadrez.ui.theme.CobaltBlue
 import com.sjos.learnxadrez.ui.theme.CoralError
@@ -66,6 +70,7 @@ import com.sjos.learnxadrez.ui.theme.OceanBlue
 import com.sjos.learnxadrez.ui.theme.SkyBlue
 import com.sjos.learnxadrez.ui.theme.SoftBlueBorder
 import com.sjos.learnxadrez.ui.viewmodel.FlashCardSessionUiState
+import com.sjos.learnxadrez.ui.viewmodel.PositionAnalysisUiState
 
 @Composable
 fun FlashCardScreen(
@@ -74,7 +79,12 @@ fun FlashCardScreen(
   onMoveAttempt: (Square, Square) -> Unit,
   onNextCard: () -> Unit,
   onRestart: () -> Unit,
+  onAnalyzeWrongCard: () -> Unit = {},
+  onCancelAnalysis: () -> Unit = {},
 ) {
+  DisposableEffect(Unit) {
+    onDispose { onCancelAnalysis() }
+  }
   Box(
     modifier =
       Modifier.fillMaxSize()
@@ -325,6 +335,47 @@ fun FlashCardScreen(
                       style = MaterialTheme.typography.bodyMedium,
                       color = DeepRoyalNavy,
                     )
+
+                    if (!result.isCorrect) {
+                      Spacer(modifier = Modifier.height(10.dp))
+                      OutlinedButton(
+                        onClick = {
+                          if (uiState.analysisState is PositionAnalysisUiState.Loading) {
+                            onCancelAnalysis()
+                          } else {
+                            onAnalyzeWrongCard()
+                          }
+                        },
+                        border = BorderStroke(1.dp, CoralError.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier =
+                          Modifier.fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("flashcard_analyze_button"),
+                      ) {
+                        Icon(
+                          imageVector = AppIcons.Psychology,
+                          contentDescription = null,
+                          tint = CoralError,
+                          modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                          text = stringResource(R.string.btn_view_evaluation),
+                          color = CoralError,
+                          fontWeight = FontWeight.Bold,
+                        )
+                      }
+                      if (uiState.analysisState !is PositionAnalysisUiState.Idle) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PositionAnalysisCard(
+                          state = uiState.analysisState,
+                          onCancel = onCancelAnalysis,
+                          cardTag = "flashcard_analysis_card",
+                          cancelTag = "flashcard_cancel_analysis_button",
+                        )
+                      }
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 

@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,13 +48,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sjos.learnxadrez.R
 import com.sjos.learnxadrez.domain.model.TheoryMoveStep
 import com.sjos.learnxadrez.ui.components.AppIcons
 import com.sjos.learnxadrez.ui.components.DifficultyBadge
 import com.sjos.learnxadrez.ui.components.InteractiveChessBoard
 import com.sjos.learnxadrez.ui.components.PlayerColorBadge
+import com.sjos.learnxadrez.ui.components.PositionAnalysisCard
 import com.sjos.learnxadrez.ui.theme.AppGradients
 import com.sjos.learnxadrez.ui.theme.CobaltBlue
 import com.sjos.learnxadrez.ui.theme.EmeraldSuccess
@@ -63,6 +67,7 @@ import com.sjos.learnxadrez.ui.theme.MidnightBlue
 import com.sjos.learnxadrez.ui.theme.OceanBlue
 import com.sjos.learnxadrez.ui.theme.SoftBlueBorder
 import com.sjos.learnxadrez.ui.viewmodel.OpeningDetailUiState
+import com.sjos.learnxadrez.ui.viewmodel.PositionAnalysisUiState
 import com.sjos.learnxadrez.ui.viewmodel.TheoryLineMode
 
 @Composable
@@ -77,7 +82,13 @@ fun OpeningDetailScreen(
   onMarkTheoryCompleted: () -> Unit,
   onStartFlashCards: () -> Unit,
   onDismissToast: () -> Unit,
+  onAnalyzePosition: () -> Unit = {},
+  onCancelAnalysis: () -> Unit = {},
 ) {
+  DisposableEffect(Unit) {
+    onDispose { onCancelAnalysis() }
+  }
+
   val openingWithProgress = uiState.openingWithProgress
   val opening = openingWithProgress?.opening
   val snackbarHostState = remember { SnackbarHostState() }
@@ -208,8 +219,21 @@ fun OpeningDetailScreen(
           }
 
           // Interactive Chessboard
+          val analysisArrow =
+            (uiState.analysisState as? PositionAnalysisUiState.Success)?.bestMoveArrow
           val detailArrows =
-            remember(uiState.nextMoveArrow) { listOfNotNull(uiState.nextMoveArrow) }
+            remember(uiState.nextMoveArrow, analysisArrow) {
+              val next = uiState.nextMoveArrow
+              if (
+                analysisArrow != null &&
+                  next != null &&
+                  (analysisArrow.from != next.from || analysisArrow.to != next.to)
+              ) {
+                listOf(next, analysisArrow)
+              } else {
+                listOfNotNull(next ?: analysisArrow)
+              }
+            }
           InteractiveChessBoard(
             boardState = uiState.boardState,
             isFlipped = uiState.isFlipped,
@@ -282,6 +306,39 @@ fun OpeningDetailScreen(
               tag = "step_last_btn",
             )
           }
+
+          // Stockfish Offline Position Analysis Trigger & Result
+          OutlinedButton(
+            onClick = {
+              if (uiState.analysisState is PositionAnalysisUiState.Loading) {
+                onCancelAnalysis()
+              } else {
+                onAnalyzePosition()
+              }
+            },
+            border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.65f)),
+            shape = RoundedCornerShape(14.dp),
+            modifier =
+              Modifier.fillMaxWidth().height(48.dp).testTag("detail_analyze_button"),
+          ) {
+            Icon(
+              imageVector = AppIcons.Psychology,
+              contentDescription = null,
+              tint = OceanBlue,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = stringResource(R.string.btn_analyze_position),
+              color = OceanBlue,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+
+          PositionAnalysisCard(
+            state = uiState.analysisState,
+            onCancel = onCancelAnalysis,
+          )
 
           // Active Move Explanation Card
           Surface(

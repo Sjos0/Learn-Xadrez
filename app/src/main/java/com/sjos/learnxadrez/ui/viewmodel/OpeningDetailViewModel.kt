@@ -3,6 +3,7 @@ package com.sjos.learnxadrez.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sjos.learnxadrez.data.local.ChessStudyRepository
+import com.sjos.learnxadrez.data.local.LearnXadrezDatabase
 import com.sjos.learnxadrez.domain.chess.ChessEngine
 import com.sjos.learnxadrez.domain.model.ArrowStyle
 import com.sjos.learnxadrez.domain.model.BoardArrow
@@ -11,6 +12,10 @@ import com.sjos.learnxadrez.domain.model.OpeningWithProgress
 import com.sjos.learnxadrez.domain.model.PieceColor
 import com.sjos.learnxadrez.domain.model.Square
 import com.sjos.learnxadrez.domain.model.TheoryMoveStep
+import com.sjos.learnxadrez.domain.usecase.AnalyzePositionUseCase
+import com.sjos.learnxadrez.domain.usecase.EvaluationFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -33,16 +38,22 @@ data class OpeningDetailUiState(
   val totalSteps: Int = 0,
   val isFlipped: Boolean = false,
   val showTheoryCompletedToast: Boolean = false,
+  val analysisState: PositionAnalysisUiState = PositionAnalysisUiState.Idle,
 )
 
 class OpeningDetailViewModel(
   private val openingId: String,
   private val repository: ChessStudyRepository,
+  private val analyzePositionUseCase: AnalyzePositionUseCase =
+    AnalyzePositionUseCase(LearnXadrezDatabase.getPositionAnalyzer()),
 ) : ViewModel() {
 
   private val lineModeFlow = MutableStateFlow(TheoryLineMode.MAIN_LINE)
   private val stepIndexFlow = MutableStateFlow(0)
   private val toastFlow = MutableStateFlow(false)
+  private val analysisStateFlow =
+    MutableStateFlow<PositionAnalysisUiState>(PositionAnalysisUiState.Idle)
+  private var analysisJob: Job? = null
 
   init {
     viewModelScope.launch { repository.markOpeningStudied(openingId, markTheoryCompleted = false) }
@@ -54,7 +65,8 @@ class OpeningDetailViewModel(
         lineModeFlow,
         stepIndexFlow,
         toastFlow,
-      ) { openingWithProgress, mode, stepIndex, showToast ->
+        analysisStateFlow,
+      ) { openingWithProgress, mode, stepIndex, showToast, analysisState ->
         val opening = openingWithProgress?.opening
         if (opening == null) {
           OpeningDetailUiState()
@@ -96,6 +108,7 @@ class OpeningDetailViewModel(
             totalSteps = steps.size,
             isFlipped = opening.playerColor == PieceColor.BLACK,
             showTheoryCompletedToast = showToast,
+            analysisState = analysisState,
           )
         }
       }
@@ -106,12 +119,20 @@ class OpeningDetailViewModel(
       )
 
   fun setLineMode(mode: TheoryLineMode) {
+    cancelAnalysis()
     lineModeFlow.value = mode
     stepIndexFlow.value = 0
   }
 
   fun goToStep(index: Int) {
-    val maxSteps = uiState.value.totalSteps
+    cancelAnalysis()
+    val maxSteps =
+      uiState.value.totalSteps.takeIf { it > 0 }
+        ?: repository.getOpening(openingId)?.let { opening ->
+          if (lineModeFlow.value == TheoryLineMode.MAIN_LINE) opening.mainLineSteps.size
+          else opening.checkmateLineSteps.size
+        }
+        ?: 0
     val clamped = index.coerceIn(0, maxSteps)
     stepIndexFlow.value = clamped
     if (clamped == maxSteps && maxSteps > 0) {
@@ -135,6 +156,63 @@ class OpeningDetailViewModel(
     }
   }
 
+  fun analyzeCurrentPosition() {
+    val opening =
+      uiState.value.openingWithProgress?.opening ?: repository.getOpening(openingId) ?: return
+    val mode = lineModeFlow.value
+    val steps =
+      if (mode == TheoryLineMode.MAIN_LINE) opening.mainLineSteps
+      else opening.checkmateLineSteps
+    val safeIndex = stepIndexFlow.value.coerceIn(0, steps.size)
+    val currentStep = if (safeIndex > 0) steps[safeIndex - 1] else null
+    val fen = currentStep?.fenAfter ?: opening.startingFen
+    val boardState = ChessEngine.parseFen(fen)
+
+    analysisJob?.cancel()
+    analyzePositionUseCase.cancel()
+    analysisStateFlow.value = PositionAnalysisUiState.Loading
+
+    analysisJob =
+      viewModelScope.launch {
+        try {
+          val result = analyzePositionUseCase(fen)
+          result.fold(
+            onSuccess = { analysis ->
+              val evalLabel = EvaluationFormatter.formatEvaluationPt(analysis.evaluation)
+              val badge = EvaluationFormatter.formatScoreBadge(analysis.evaluation)
+              val moveLabel =
+                analysis.bestMove?.let { EvaluationFormatter.formatBestMovePt(it, boardState) }
+              val arrow =
+                analysis.bestMove?.let { BoardArrow(it.from, it.to, ArrowStyle.ANALYSIS) }
+              analysisStateFlow.value =
+                PositionAnalysisUiState.Success(
+                  evaluationLabel = evalLabel,
+                  scoreBadge = badge,
+                  bestMoveLabel = moveLabel,
+                  bestMoveArrow = arrow,
+                  depth = analysis.depth,
+                )
+            },
+            onFailure = { error ->
+              analysisStateFlow.value =
+                PositionAnalysisUiState.Error(
+                  error.message ?: "Não foi possível analisar esta posição."
+                )
+            },
+          )
+        } catch (ce: CancellationException) {
+          throw ce
+        }
+      }
+  }
+
+  fun cancelAnalysis() {
+    analysisJob?.cancel()
+    analysisJob = null
+    analyzePositionUseCase.cancel()
+    analysisStateFlow.value = PositionAnalysisUiState.Idle
+  }
+
   fun markTheoryCompleted() {
     viewModelScope.launch {
       repository.markOpeningStudied(openingId, markTheoryCompleted = true)
@@ -144,5 +222,11 @@ class OpeningDetailViewModel(
 
   fun dismissToast() {
     toastFlow.value = false
+  }
+
+  override fun onCleared() {
+    super.onCleared()
+    analysisJob?.cancel()
+    analyzePositionUseCase.release()
   }
 }
