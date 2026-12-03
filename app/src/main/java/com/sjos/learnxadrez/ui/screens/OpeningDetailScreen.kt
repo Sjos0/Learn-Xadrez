@@ -208,11 +208,13 @@ fun OpeningDetailScreen(
           }
 
           // Interactive Chessboard
+          val detailArrows =
+            remember(uiState.nextMoveArrow) { listOfNotNull(uiState.nextMoveArrow) }
           InteractiveChessBoard(
             boardState = uiState.boardState,
             isFlipped = uiState.isFlipped,
             isInteractive = uiState.nextMoveArrow != null,
-            arrows = listOfNotNull(uiState.nextMoveArrow),
+            arrows = detailArrows,
             showLegalMoveDots = true,
             onMoveAttempt = onBoardMove,
             modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),

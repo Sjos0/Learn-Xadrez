@@ -32,7 +32,7 @@ object ChessEngine {
         } else if (file in 0..7) {
           val piece = charToPiece(ch)
           if (piece != null) {
-            pieces[Square(file, rank)] = piece
+            pieces[Square.of(file, rank)] = piece
           }
           file++
         }
@@ -48,11 +48,11 @@ object ChessEngine {
   }
 
   fun toFen(state: ChessBoardState): String {
-    val sb = StringBuilder()
+    val sb = StringBuilder(64)
     for (rank in 7 downTo 0) {
       var emptyCount = 0
       for (file in 0..7) {
-        val piece = state.pieces[Square(file, rank)]
+        val piece = state.pieces[Square.of(file, rank)]
         if (piece == null) {
           emptyCount++
         } else {
@@ -66,8 +66,7 @@ object ChessEngine {
       if (emptyCount > 0) sb.append(emptyCount)
       if (rank > 0) sb.append('/')
     }
-    val turn = if (state.sideToMove == PieceColor.WHITE) "w" else "b"
-    sb.append(" $turn - - 0 1")
+    sb.append(if (state.sideToMove == PieceColor.WHITE) " w - - 0 1" else " b - - 0 1")
     return sb.toString()
   }
 
@@ -98,8 +97,8 @@ object ChessEngine {
     if (movingPiece.type == PieceType.KING && abs(to.file - from.file) == 2 && from.rank == to.rank) {
       val rookFromFile = if (to.file > from.file) 7 else 0
       val rookToFile = if (to.file > from.file) 5 else 3
-      val rookFrom = Square(rookFromFile, from.rank)
-      val rookTo = Square(rookToFile, from.rank)
+      val rookFrom = Square.of(rookFromFile, from.rank)
+      val rookTo = Square.of(rookToFile, from.rank)
       val rook = nextPieces.remove(rookFrom)
       if (rook != null) {
         nextPieces[rookTo] = rook
@@ -112,7 +111,7 @@ object ChessEngine {
         from.file != to.file &&
         state.pieces[to] == null
     ) {
-      val capturedPawnSquare = Square(to.file, from.rank)
+      val capturedPawnSquare = Square.of(to.file, from.rank)
       nextPieces.remove(capturedPawnSquare)
     }
 
@@ -159,12 +158,12 @@ object ChessEngine {
             dr == 2 * dir &&
             from.rank == startRank &&
             target == null &&
-            state.pieces[Square(from.file, from.rank + dir)] == null -> true
+            state.pieces[Square.of(from.file, from.rank + dir)] == null -> true
           absDf == 1 && dr == dir && target != null -> true
           absDf == 1 &&
             dr == dir &&
             target == null &&
-            state.pieces[Square(to.file, from.rank)]?.let {
+            state.pieces[Square.of(to.file, from.rank)]?.let {
               it.type == PieceType.PAWN && it.color != piece.color
             } == true -> true
           else -> false
@@ -186,10 +185,12 @@ object ChessEngine {
   }
 
   fun legalDestinationSquares(state: ChessBoardState, from: Square): Set<Square> {
+    val piece = state.pieces[from] ?: return emptySet()
+    if (piece.color != state.sideToMove) return emptySet()
     val result = mutableSetOf<Square>()
     for (file in 0..7) {
       for (rank in 0..7) {
-        val target = Square(file, rank)
+        val target = Square.of(file, rank)
         if (isPseudoLegalMove(state, from, target)) {
           result.add(target)
         }
@@ -204,7 +205,7 @@ object ChessEngine {
     var curFile = from.file + stepFile
     var curRank = from.rank + stepRank
     while (curFile != to.file || curRank != to.rank) {
-      if (state.pieces.containsKey(Square(curFile, curRank))) return false
+      if (state.pieces.containsKey(Square.of(curFile, curRank))) return false
       curFile += stepFile
       curRank += stepRank
     }
@@ -216,9 +217,10 @@ object ChessEngine {
     val homeRank = if (piece.color == PieceColor.WHITE) 0 else 7
     if (from.file != 4 || from.rank != homeRank) return false
     val rookFile = if (to.file > from.file) 7 else 0
-    val rook = state.pieces[Square(rookFile, homeRank)] ?: return false
+    val rookSquare = Square.of(rookFile, homeRank)
+    val rook = state.pieces[rookSquare] ?: return false
     if (rook.type != PieceType.ROOK || rook.color != piece.color) return false
-    return isPathClear(state, from, Square(rookFile, homeRank))
+    return isPathClear(state, from, rookSquare)
   }
 
   private fun charToPiece(ch: Char): ChessPiece? {

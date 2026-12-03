@@ -23,18 +23,29 @@ data class Square(val file: Int, val rank: Int) {
     require(file in 0..7 && rank in 0..7) { "Invalid square coordinates: ($file, $rank)" }
   }
 
-  fun toAlgebraic(): String {
-    val fileChar = ('a' + file)
-    val rankChar = ('1' + rank)
-    return "$fileChar$rankChar"
-  }
+  fun toAlgebraic(): String = ALGEBRAIC_CACHE[(rank shl 3) or file]
 
   companion object {
+    private val CACHE: Array<Square> =
+      Array(64) { index -> Square(file = index and 7, rank = index ushr 3) }
+
+    private val ALGEBRAIC_CACHE: Array<String> =
+      Array(64) { index ->
+        val fileChar = 'a' + (index and 7)
+        val rankChar = '1' + (index ushr 3)
+        "$fileChar$rankChar"
+      }
+
+    fun of(file: Int, rank: Int): Square {
+      require(file in 0..7 && rank in 0..7) { "Invalid square coordinates: ($file, $rank)" }
+      return CACHE[(rank shl 3) or file]
+    }
+
     fun fromAlgebraic(notation: String): Square {
       require(notation.length == 2) { "Invalid algebraic square: $notation" }
       val file = notation[0].lowercaseChar() - 'a'
       val rank = notation[1] - '1'
-      return Square(file, rank)
+      return of(file, rank)
     }
   }
 }

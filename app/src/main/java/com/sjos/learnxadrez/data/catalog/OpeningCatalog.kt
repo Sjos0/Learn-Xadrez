@@ -86,7 +86,9 @@ object OpeningCatalog {
     )
   }
 
-  fun getById(id: String): Opening? = openings.find { it.id == id }
+  private val openingsById: Map<String, Opening> by lazy { openings.associateBy { it.id } }
+
+  fun getById(id: String): Opening? = openingsById[id]
 
   private fun buildItaliana(): Opening {
     val mainLine =

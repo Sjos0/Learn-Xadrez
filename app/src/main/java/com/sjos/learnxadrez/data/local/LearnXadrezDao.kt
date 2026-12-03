@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -32,6 +33,17 @@ interface LearnXadrezDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertAttempt(attempt: FlashCardAttemptEntity)
+
+  @Query(
+    "DELETE FROM flashcard_attempts WHERE id NOT IN (SELECT id FROM flashcard_attempts ORDER BY timestamp DESC, id DESC LIMIT :maxRows)"
+  )
+  suspend fun pruneAttemptsExceeding(maxRows: Int)
+
+  @Transaction
+  suspend fun insertAttemptBounded(attempt: FlashCardAttemptEntity, maxRows: Int) {
+    insertAttempt(attempt)
+    pruneAttemptsExceeding(maxRows)
+  }
 
   @Query("SELECT * FROM flashcard_attempts WHERE openingId = :openingId ORDER BY timestamp DESC LIMIT 20")
   fun observeRecentAttemptsForOpening(openingId: String): Flow<List<FlashCardAttemptEntity>>

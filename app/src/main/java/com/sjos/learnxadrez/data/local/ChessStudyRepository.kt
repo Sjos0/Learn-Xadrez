@@ -8,14 +8,20 @@ import com.sjos.learnxadrez.domain.model.UserStats
 import com.sjos.learnxadrez.domain.usecase.CalculateRankUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class ChessStudyRepository(
   private val dao: LearnXadrezDao,
   private val calculateRankUseCase: CalculateRankUseCase = CalculateRankUseCase(),
 ) {
 
+  companion object {
+    const val MAX_ATTEMPT_HISTORY = 50
+  }
+
   fun observeOpeningsWithProgress(): Flow<List<OpeningWithProgress>> {
-    return dao.observeAllOpeningProgress().combine(dao.observeUserProfile()) { progressList, _ ->
+    return dao.observeAllOpeningProgress().map { progressList ->
       val progressMap = progressList.associateBy { it.openingId }
       OpeningCatalog.openings.map { opening ->
         val entity = progressMap[opening.id]
@@ -32,8 +38,8 @@ class ChessStudyRepository(
   }
 
   fun observeOpeningWithProgress(openingId: String): Flow<OpeningWithProgress?> {
-    val opening = OpeningCatalog.getById(openingId) ?: return kotlinx.coroutines.flow.flowOf(null)
-    return dao.observeOpeningProgress(openingId).combine(dao.observeUserProfile()) { entity, _ ->
+    val opening = OpeningCatalog.getById(openingId) ?: return flowOf(null)
+    return dao.observeOpeningProgress(openingId).map { entity ->
       val progress = entity?.toDomain() ?: OpeningProgress(openingId = openingId)
       val mastery = calculateRankUseCase.calculateOpeningMasteryPercent(opening, progress)
       OpeningWithProgress(
@@ -114,14 +120,16 @@ class ChessStudyRepository(
     cardPoints: Int,
   ): Int {
     val now = System.currentTimeMillis()
-    dao.insertAttempt(
-      FlashCardAttemptEntity(
-        openingId = openingId,
-        cardId = cardId,
-        isCorrect = isCorrect,
-        playedMove = playedMove,
-        timestamp = now,
-      )
+    dao.insertAttemptBounded(
+      attempt =
+        FlashCardAttemptEntity(
+          openingId = openingId,
+          cardId = cardId,
+          isCorrect = isCorrect,
+          playedMove = playedMove,
+          timestamp = now,
+        ),
+      maxRows = MAX_ATTEMPT_HISTORY,
     )
 
     val existingProgress =
@@ -173,6 +181,21 @@ class ChessStudyRepository(
     )
   }
 
-  private fun String.toIdSet(): Set<String> =
-    split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+  private fun String.toIdSet(): Set<String> {
+    if (isBlank()) return emptySet()
+    val result = HashSet<String>()
+    var start = 0
+    val len = length
+    while (start <= len) {
+      val comma = indexOf(',', start)
+      val end = if (comma < 0) len else comma
+      val item = substring(start, end).trim()
+      if (item.isNotEmpty()) {
+        result.add(item)
+      }
+      if (comma < 0) break
+      start = comma + 1
+    }
+    return result
+  }
 }

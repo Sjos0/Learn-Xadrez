@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -102,8 +103,8 @@ private val topLevelDestinations =
 
 @Composable
 fun LearnXadrezApp(repository: ChessStudyRepository) {
-  val mainViewModel: MainViewModel =
-    viewModel(factory = AppViewModelFactory(repository = repository))
+  val mainFactory = remember(repository) { AppViewModelFactory(repository = repository) }
+  val mainViewModel: MainViewModel = viewModel(factory = mainFactory)
   val mainUiState by mainViewModel.uiState.collectAsStateWithLifecycle()
 
   if (mainUiState.isLoading || mainUiState.userStats == null) {
@@ -240,10 +241,14 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
             HomeScreen(
               uiState = mainUiState,
               onOpenOpeningDetail = { openingId ->
-                navController.navigate(AppRoutes.openingDetail(openingId))
+                navController.navigate(AppRoutes.openingDetail(openingId)) {
+                  launchSingleTop = true
+                }
               },
               onStartFlashCards = { openingId ->
-                navController.navigate(AppRoutes.flashcards(openingId))
+                navController.navigate(AppRoutes.flashcards(openingId)) {
+                  launchSingleTop = true
+                }
               },
               onNavigateToPath = {
                 navController.navigate(AppRoutes.PATH) {
@@ -261,10 +266,14 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
             OpeningPathScreen(
               openings = mainUiState.openings,
               onOpenOpeningDetail = { openingId ->
-                navController.navigate(AppRoutes.openingDetail(openingId))
+                navController.navigate(AppRoutes.openingDetail(openingId)) {
+                  launchSingleTop = true
+                }
               },
               onStartFlashCards = { openingId ->
-                navController.navigate(AppRoutes.flashcards(openingId))
+                navController.navigate(AppRoutes.flashcards(openingId)) {
+                  launchSingleTop = true
+                }
               },
             )
           }
@@ -281,10 +290,11 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
             arguments = listOf(navArgument("openingId") { type = NavType.StringType }),
           ) { backStackEntry ->
             val openingId = backStackEntry.arguments?.getString("openingId") ?: return@composable
-            val detailViewModel: OpeningDetailViewModel =
-              viewModel(
-                factory = AppViewModelFactory(repository = repository, openingId = openingId)
-              )
+            val detailFactory =
+              remember(repository, openingId) {
+                AppViewModelFactory(repository = repository, openingId = openingId)
+              }
+            val detailViewModel: OpeningDetailViewModel = viewModel(factory = detailFactory)
             val detailUiState by detailViewModel.uiState.collectAsStateWithLifecycle()
 
             OpeningDetailScreen(
@@ -297,7 +307,9 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
               onBoardMove = detailViewModel::tryBoardMove,
               onMarkTheoryCompleted = detailViewModel::markTheoryCompleted,
               onStartFlashCards = {
-                navController.navigate(AppRoutes.flashcards(openingId))
+                navController.navigate(AppRoutes.flashcards(openingId)) {
+                  launchSingleTop = true
+                }
               },
               onDismissToast = detailViewModel::dismissToast,
             )
@@ -308,10 +320,11 @@ fun LearnXadrezApp(repository: ChessStudyRepository) {
             arguments = listOf(navArgument("openingId") { type = NavType.StringType }),
           ) { backStackEntry ->
             val openingId = backStackEntry.arguments?.getString("openingId") ?: return@composable
-            val flashCardViewModel: FlashCardViewModel =
-              viewModel(
-                factory = AppViewModelFactory(repository = repository, openingId = openingId)
-              )
+            val cardsFactory =
+              remember(repository, openingId) {
+                AppViewModelFactory(repository = repository, openingId = openingId)
+              }
+            val flashCardViewModel: FlashCardViewModel = viewModel(factory = cardsFactory)
             val sessionUiState by flashCardViewModel.uiState.collectAsStateWithLifecycle()
 
             FlashCardScreen(
