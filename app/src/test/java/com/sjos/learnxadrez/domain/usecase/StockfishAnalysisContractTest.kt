@@ -98,7 +98,7 @@ class StockfishAnalysisContractTest {
   }
 
   @Test
-  fun `uci parser parses mate scores promotion and terminal bestmove none`() {
+  fun `uci parser parses mate scores promotion and actual terminal positions`() {
     val blackMateFen = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4"
     val mateUci =
       """
@@ -110,13 +110,77 @@ class StockfishAnalysisContractTest {
     assertEquals(1, mateResult.evaluation.mateInMoves)
     assertEquals("h5f7", mateResult.bestMove?.uci)
 
+    // A mate score is reported from the side-to-move perspective, then normalized to White.
+    val blackToMoveFen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2"
+    val blackMate =
+      UciParser.parseAnalysisOutput(
+        blackToMoveFen,
+        "info depth 7 score mate 2 pv d7d5\nbestmove d7d5",
+      ).getOrThrow()
+    assertEquals(-2, blackMate.evaluation.mateInMoves)
+
     val promoMove = UciParser.parseUciMove("e7e8q")
     assertNotNull(promoMove)
     assertEquals(PieceType.QUEEN, promoMove?.promotion)
 
-    val terminalUci = "bestmove (none)"
-    val terminal = UciParser.parseAnalysisOutput(ChessEngine.STARTING_FEN, terminalUci).getOrThrow()
-    assertNull(terminal.bestMove)
+    // bestmove (none) is meaningful only for a terminal position, not the initial board.
+    val checkmateFen = "7k/6Q1/5K2/8/8/8/8/8 b - - 0 1"
+    val stalemateFen = "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"
+    for (terminalFen in listOf(checkmateFen, stalemateFen)) {
+      assertTrue("Terminal fixture must be a structurally valid FEN", FenValidator.validateAndNormalize(terminalFen).isSuccess)
+      val terminal = UciParser.parseAnalysisOutput(terminalFen, "bestmove (none)").getOrThrow()
+      assertNull(terminal.bestMove)
+      assertEquals(0, terminal.evaluation.centipawns)
+    }
+  }
+
+  @Test
+  fun `uci parser handles bound scores exact scores and incomplete output`() {
+    val boundOnly =
+      UciParser.parseAnalysisOutput(
+        ChessEngine.STARTING_FEN,
+        "info depth 9 score cp 45 lowerbound pv e2e4\nbestmove e2e4",
+      ).getOrThrow()
+    assertEquals(45, boundOnly.evaluation.centipawns)
+    assertEquals(9, boundOnly.depth)
+
+    val exactPreferred =
+      UciParser.parseAnalysisOutput(
+        ChessEngine.STARTING_FEN,
+        "info depth 9 score cp 45 lowerbound pv e2e4\n" +
+          "info depth 10 score cp 30 pv e2e4\n" +
+          "bestmove e2e4",
+      ).getOrThrow()
+    assertEquals(30, exactPreferred.evaluation.centipawns)
+    assertEquals(10, exactPreferred.depth)
+
+    assertTrue(UciParser.parseAnalysisOutput(ChessEngine.STARTING_FEN, "  ").isFailure)
+    assertTrue(
+      UciParser.parseAnalysisOutput(
+        ChessEngine.STARTING_FEN,
+        "info depth 8 nodes 1200 pv e2e4",
+      ).isFailure,
+    )
+  }
+
+  @Test
+  fun `uci move parser rejects malformed coordinates and promotion suffixes`() {
+    assertNull(UciParser.parseUciMove("z9z1"))
+    assertNull(UciParser.parseUciMove("e2e4x"))
+    assertNull(UciParser.parseUciMove("e7e8k"))
+  }
+
+  @Test
+  fun `fen validator applies omitted field defaults and rejects malformed counters and en passant`() {
+    assertEquals(
+      "${ChessEngine.STARTING_FEN.substringBefore(" w ")} w - - 0 1",
+      FenValidator.validateAndNormalize("${ChessEngine.STARTING_FEN.substringBefore(" w ")} w").getOrThrow(),
+    )
+    val boardAndTurn = ChessEngine.STARTING_FEN.substringBefore(" w ") + " w"
+    assertTrue(FenValidator.validateAndNormalize("$boardAndTurn - e4 0 1").isFailure)
+    assertTrue(FenValidator.validateAndNormalize("$boardAndTurn - - -1 1").isFailure)
+    assertTrue(FenValidator.validateAndNormalize("$boardAndTurn - - 0 0").isFailure)
+    assertTrue(FenValidator.validateAndNormalize("$boardAndTurn X - 0 1").isFailure)
   }
 
   @Test
@@ -230,7 +294,7 @@ class StockfishAnalysisContractTest {
   }
 
   @Test
-  fun `native load failure returns safe failure without crashing`() = runBlocking {
+  fun `transport load failure returns safe failure without crashing`() = runBlocking {
     val failingTransport =
       object : StockfishTransport {
         override fun ensureLoaded(hashMb: Int, threads: Int): Result<Unit> =
@@ -354,6 +418,27 @@ class StockfishAnalysisContractTest {
     assertFalse(result.isSuccess)
     assertTrue(result.exceptionOrNull() is PositionAnalysisException.AnalysisTimeoutException)
     assertTrue(stopCalled.get())
+  }
+
+  @Test
+  fun `release clears engine memory with the idle hash budget`() {
+    val cleared = CountDownLatch(1)
+    val clearedHashMb = AtomicInteger(-1)
+    val transport =
+      object : StockfishTransport {
+        override fun ensureLoaded(hashMb: Int, threads: Int) = Result.success(Unit)
+        override fun analyze(fen: String, depth: Int, movetimeMs: Int, hashMb: Int, requestToken: Long) = ""
+        override fun stop(requestToken: Long) = Unit
+        override fun clearMemory(idleHashMb: Int) {
+          clearedHashMb.set(idleHashMb)
+          cleared.countDown()
+        }
+      }
+
+    StockfishPositionAnalyzer(transport = transport).release()
+
+    assertTrue("release should schedule memory cleanup", cleared.await(2, TimeUnit.SECONDS))
+    assertEquals(1, clearedHashMb.get())
   }
 
   @Test
