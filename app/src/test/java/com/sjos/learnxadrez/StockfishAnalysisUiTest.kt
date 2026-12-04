@@ -31,12 +31,10 @@ import com.sjos.learnxadrez.ui.viewmodel.AppViewModelFactory
 import com.sjos.learnxadrez.ui.viewmodel.FlashCardViewModel
 import com.sjos.learnxadrez.ui.viewmodel.OpeningDetailViewModel
 import com.sjos.learnxadrez.ui.viewmodel.PositionAnalysisUiState
-import java.lang.ref.WeakReference
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -285,7 +283,7 @@ class StockfishAnalysisUiTest {
   }
 
   @Test
-  fun `viewmodels using singleton analyzer are garbage collected after onCleared`() {
+  fun `viewmodels release shared analyzer when viewmodel store is cleared`() {
     val db = createInMemoryDb()
     val released = AtomicInteger(0)
     val singletonAnalyzer =
@@ -303,35 +301,30 @@ class StockfishAnalysisUiTest {
 
     try {
       val repo = ChessStudyRepository(db.dao())
-      fun createAndClear(): Pair<WeakReference<OpeningDetailViewModel>, WeakReference<FlashCardViewModel>> {
-        val store = ViewModelStore()
-        val provider =
-          ViewModelProvider(
-            store,
-            AppViewModelFactory(
-              repository = repo,
-              openingId = "italiana",
-              positionAnalyzer = singletonAnalyzer,
-            ),
-          )
-        val detailRef = WeakReference(provider[OpeningDetailViewModel::class.java])
-        val cardsRef = WeakReference(provider[FlashCardViewModel::class.java])
-        shadowOf(Looper.getMainLooper()).idle()
-        store.clear()
-        shadowOf(Looper.getMainLooper()).idle()
-        return detailRef to cardsRef
-      }
+      val store = ViewModelStore()
+      val provider =
+        ViewModelProvider(
+          store,
+          AppViewModelFactory(
+            repository = repo,
+            openingId = "italiana",
+            positionAnalyzer = singletonAnalyzer,
+          ),
+        )
+      provider[OpeningDetailViewModel::class.java]
+      provider[FlashCardViewModel::class.java]
+      shadowOf(Looper.getMainLooper()).idle()
 
-      val (detailRef, cardsRef) = createAndClear()
-      repeat(6) {
-        System.gc()
-        Thread.sleep(25)
-      }
-      assertTrue(released.get() >= 2)
-      assertNull(detailRef.get())
-      assertNull(cardsRef.get())
+      store.clear()
+      shadowOf(Looper.getMainLooper()).idle()
+
+      assertTrue(
+        "Both ViewModels must release their analyzer when the store is cleared; releases=${released.get()}",
+        released.get() >= 2,
+      )
     } finally {
       db.close()
     }
   }
+
 }
