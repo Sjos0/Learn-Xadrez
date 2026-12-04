@@ -329,7 +329,9 @@ class StockfishAnalysisContractTest {
   fun `cancelling analysis invokes stop and aborts cleanly`() = runBlocking {
     val startedLatch = CountDownLatch(1)
     val stopCalled = AtomicBoolean(false)
-    val stopLatch = CountDownLatch(1)
+    // Keep the transport blocked until coroutine cancellation has been requested.
+    // Otherwise stop() can release analyze() and let the job finish before job.cancel().
+    val analysisReleaseLatch = CountDownLatch(1)
 
     val blockingTransport =
       object : StockfishTransport {
@@ -343,13 +345,12 @@ class StockfishAnalysisContractTest {
           requestToken: Long,
         ): String {
           startedLatch.countDown()
-          stopLatch.await(2, TimeUnit.SECONDS)
+          analysisReleaseLatch.await(2, TimeUnit.SECONDS)
           return "CANCELLED"
         }
 
         override fun stop(requestToken: Long) {
           stopCalled.set(true)
-          stopLatch.countDown()
         }
 
         override fun clearMemory(idleHashMb: Int) = Unit
@@ -362,6 +363,7 @@ class StockfishAnalysisContractTest {
     assertTrue(startedLatch.await(2, TimeUnit.SECONDS))
     useCase.cancel()
     job.cancel()
+    analysisReleaseLatch.countDown()
 
     var caughtCancel = false
     try {
